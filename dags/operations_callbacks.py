@@ -1,0 +1,12 @@
+import logging
+
+def check_kafka_message(message):
+    val = message.value()
+    if val:
+        logging.info(f"Sensor: partition={message.partition()}, offset={message.offset()}")
+        return True
+    return False
+
+def process_consumed_batch(message):
+    raw = message.value().decode("utf-8", errors="replace")
+    logging.info(f"[Consumed] offset={message.offset()} | preview={raw[:100]}")

@@ -19,15 +19,21 @@ try:
     with open(CSV_PATH, mode='r', encoding='utf-8') as f:
         reader = csv.DictReader(f)
         for row in reader:
+            payload = dict(row)
+            # Переименовываем поля под имена в таблице ClickHouse
+            payload['timestamp_str'] = payload.pop('timestamp', None)
+            payload['target_str'] = payload.pop('target', None)
+            if payload['target_str'] is not None:
+                payload['target_str'] = str(payload['target_str'])
+
             is_bad_json = (i % 25 == 0)
             is_bad_biz = (i % 10 == 0)
             if is_bad_json:
-                payload = '{"broken_json_syntax": true, "id": ' + str(i)
+                line = '{"broken_json_syntax": true, "id": ' + str(i)
             else:
-                payload = row.copy()
                 if is_bad_biz:
-                    payload['target'] = "-999.00"
-            line = json.dumps(payload)
+                    payload['target_str'] = "-999.00"
+                line = json.dumps(payload)
             proc.stdin.write(line + "\n")
             proc.stdin.flush()
             if i % 100 == 0:

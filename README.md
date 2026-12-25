@@ -16,7 +16,7 @@ Kafka (3 партиции)
 
 ## Структура репозитория
 - dags/        — 2 DAG (watcher + ETL) и callbacks
-- generator/   — генератор потока с инжекцией ошибок
+- generator/   — генератор потока с инжекцией ошибок (битый JSON + негативный target)
 - ddl/         — DDL трёх слоёв (schema.sql)
 - infra/       — docker-compose и конфиги ClickHouse
 - docs/        — отчёт по лабораторной работе (8-1 отчет.docx)
@@ -55,7 +55,7 @@ Kafka (3 партиции)
 - Skip-индексы (idx_series, idx_time) и проекция в storage
 - AggregatingMergeTree + материализованное представление для витрины
 - TTL 30 дней на сырой слой
-- on_failure_callback с кастомным алертом в логах
+- on_failure_callback с кастомным алертом в логах при падении таска
 
 ## Доказательства работы
 Все скриншоты (18 рисунков: docker ps, Kafka topic, LAG=0, DBeaver tree,

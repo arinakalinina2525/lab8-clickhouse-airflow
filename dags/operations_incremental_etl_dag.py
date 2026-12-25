@@ -6,10 +6,15 @@ from airflow.providers.clickhousedb.hooks.clickhouse import ClickHouseHook
 
 CLICKHOUSE_CONN_ID = "click_test"
 
+def on_failure_alert(context):
+    ti = context["task_instance"]
+    logging.error(f"[ALERT] Task '{ti.task_id}' в DAG '{ti.dag_id}' упал (run_id={context['run_id']}).")
+
 default_args = {
     "owner": "airflow",
     "start_date": datetime(2026, 10, 1),
     "retries": 1,
+    "on_failure_callback": on_failure_alert,
 }
 
 with DAG(
@@ -24,23 +29,18 @@ with DAG(
     @task(task_id="load_valid_data")
     def load_valid_data() -> dict:
         hook = ClickHouseHook(clickhouse_conn_id=CLICKHOUSE_CONN_ID)
-        
         max_raw_res = hook.get_first("SELECT max(record_inserted_at) FROM staging.operations_raw")
         if not max_raw_res or not max_raw_res[0]:
             return {"valid": 0}
         max_raw = max_raw_res[0]
-        
         max_clean_res = hook.get_first("SELECT max(raw_record_inserted_at) FROM storage.operations_clean")
         max_clean = max_clean_res[0] if max_clean_res and max_clean_res[0] else datetime(1970, 1, 1)
-        
         p1 = max_clean.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
         p2 = max_raw.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
-        
         logging.info(f"Valid load period: {p1} -> {p2}")
-        
         sql = f"""
         INSERT INTO storage.operations_clean
-        SELECT 
+        SELECT
             series_id, toDateTime(timestamp_str, 'Europe/Moscow') AS event_time,
             toFloat64OrNull(hour_sin), toFloat64OrNull(hour_cos),
             toFloat64OrNull(dow_sin), toFloat64OrNull(dow_cos),
@@ -66,34 +66,27 @@ with DAG(
              OR (toDecimal64OrNull(target_str, 2) IS NULL OR toDecimal64OrNull(target_str, 2) < 0)
           )
         """
-        
         rows_before = hook.get_first("SELECT count() FROM storage.operations_clean")[0]
         hook.run(sql)
         rows_after = hook.get_first("SELECT count() FROM storage.operations_clean")[0]
-        
         return {"valid": rows_after - rows_before}
 
     @task(task_id="load_error_data")
     def load_error_data() -> dict:
         hook = ClickHouseHook(clickhouse_conn_id=CLICKHOUSE_CONN_ID)
-        
         max_raw_res = hook.get_first("SELECT max(record_inserted_at) FROM staging.operations_raw")
         if not max_raw_res or not max_raw_res[0]:
             return {"errors": 0}
         max_raw = max_raw_res[0]
-        
         max_err_res = hook.get_first("SELECT max(record_inserted_at) FROM staging.operations_errors")
         max_err = max_err_res[0] if max_err_res and max_err_res[0] else datetime(1970, 1, 1)
-        
         p1 = max_err.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
         p2 = max_raw.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
-        
         logging.info(f"Error load period: {p1} -> {p2}")
-        
         sql = f"""
         INSERT INTO staging.operations_errors
         (series_id, timestamp_str, hour_sin, hour_cos, dow_sin, dow_cos, is_weekend, trend, workload_intensity, demand_forecast, staffing_forecast, upstream_quality_forecast, promotion_intensity, shock_risk, maintenance_known, unit_reliability_forecast, queue_pressure_forecast, network_pressure_forecast, event_load_forecast, service_irregularity_risk_forecast, throughput_disruption_risk_forecast, nominal_capacity, zone_sin, zone_cos, target_str, _message_timestamp, raw_record_inserted_at, record_inserted_at, _topic, _partition, _offset, _error, _raw_message, error_reason)
-        SELECT 
+        SELECT
             series_id, timestamp_str, hour_sin, hour_cos, dow_sin, dow_cos, is_weekend, trend, workload_intensity, demand_forecast, staffing_forecast, upstream_quality_forecast, promotion_intensity, shock_risk, maintenance_known, unit_reliability_forecast, queue_pressure_forecast, network_pressure_forecast, event_load_forecast, service_irregularity_risk_forecast, throughput_disruption_risk_forecast, nominal_capacity, zone_sin, zone_cos, target_str, _message_timestamp, record_inserted_at AS raw_record_inserted_at, now64(3, 'Europe/Moscow') AS record_inserted_at, _topic, _partition, _offset, _error, _raw_message,
             multiIf(
                 _error IS NOT NULL AND _error != '', 'kafka_json_parse_error',
@@ -113,11 +106,9 @@ with DAG(
              OR (toDecimal64OrNull(target_str, 2) IS NULL OR toDecimal64OrNull(target_str, 2) < 0)
           )
         """
-        
         rows_before = hook.get_first("SELECT count() FROM staging.operations_errors")[0]
         hook.run(sql)
         rows_after = hook.get_first("SELECT count() FROM staging.operations_errors")[0]
-        
         return {"errors": rows_after - rows_before}
 
     @task(task_id="check_results")

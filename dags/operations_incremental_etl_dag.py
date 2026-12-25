@@ -14,7 +14,7 @@ default_args = {
     "owner": "airflow",
     "start_date": datetime(2026, 10, 1),
     "retries": 1,
-    "on_failure_callback": on_failure_alert,
+    "on_failure_callback": on_failure_alert,  # ← ДОБАВЛЕНО
 }
 
 with DAG(

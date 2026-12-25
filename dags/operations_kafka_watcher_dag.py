@@ -22,7 +22,7 @@ with DAG(
         kafka_config_id=KAFKA_CONN_ID,
         topics=[TOPIC_NAME],
         apply_function="operations_callbacks.check_kafka_message",
-        deferrable=True,
+        deferrable=True,  # ← ИСПРАВЛЕНО
         poke_interval=10,
         timeout=300,
     )

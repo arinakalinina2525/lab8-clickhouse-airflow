@@ -19,6 +19,10 @@ Kafka (3 партиции)
 - generator/   — генератор потока с инжекцией ошибок (битый JSON + негативный target)
 - ddl/         — DDL трёх слоёв (schema.sql)
 - infra/       — docker-compose и конфиги ClickHouse
+  - docker-compose-clickhouse-airflow-kafka-final.yaml (главный файл)
+  - clickhouse/docker-compose-clickhouse.yaml
+  - kafka/docker-compose-kafka.yaml
+  - airflow/docker-compose-airflow.yaml
 - docs/        — отчёт по лабораторной работе (8-1 отчет.docx)
 
 ## Как воспроизвести стенд
@@ -42,8 +46,12 @@ Kafka (3 партиции)
    kafka_default: Apache Kafka, extra = {"bootstrap.servers": "kafka:9092"}
 
 5. Запустить генератор:
-   python3 generator/stream_generator.py
-   (работает 10-15 секунд, создаёт ~1000 записей: 881 валидных + 120 ошибок, Ctrl+C для остановки)
+   python3 generator/stream_generator.py <путь_к_train.csv> [кол-во_записей]
+   
+   Пример:
+   python3 generator/stream_generator.py ./train.csv 1000
+   
+   (создаёт 1000 записей: ~880 валидных + ~120 ошибок, Ctrl+C для остановки)
 
 6. Запустить DAG:
    В Airflow UI включить operations_forecast_kafka_watcher_dag

@@ -78,7 +78,7 @@ with DAG(
         if not max_raw_res or not max_raw_res[0]:
             return {"errors": 0}
         max_raw = max_raw_res[0]
-        max_err_res = hook.get_first("SELECT max(record_inserted_at) FROM staging.operations_errors")
+        max_err_res = hook.get_first("SELECT max(raw_record_inserted_at) FROM staging.operations_errors")
         max_err = max_err_res[0] if max_err_res and max_err_res[0] else datetime(1970, 1, 1)
         p1 = max_err.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
         p2 = max_raw.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
